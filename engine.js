@@ -21,7 +21,7 @@
   const SECTOR_ANGLE = 360 / SECTOR_COUNT;
   const EDGE_GUARD_DEGREES = 1.2;
 
-  const THEME_IDS = Object.freeze(['minimal', 'mystic', 'book', 'party']);
+  const THEME_IDS = Object.freeze(['minimal', 'mystic', 'book', 'party', 'crimson']);
   const DIRECTIONS = Object.freeze(['cw', 'ccw']);
   const REPEAT_MODES = Object.freeze(['equal', 'noRepeatConsecutive', 'noRepeatCycle']);
   const REDUCED_MOTION_MODES = Object.freeze(['auto', 'always', 'never']);

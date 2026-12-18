@@ -1,16 +1,17 @@
-(function () {
+﻿(function () {
   'use strict';
 
   const E = window.SevenEngine;
   if (!E) {
-    console.error('Seven v1.0: движок колеса не загружен.');
+    console.error('Seven v1.1: движок колеса не загружен.');
     return;
   }
 
   const STORAGE_KEYS = Object.freeze({
-    state: 'seven.v1.0.state',
-    order: 'seven.v1.0.order',
-    theme: 'seven.v1.0.theme'
+    state: 'seven.v1.1.state',
+    order: 'seven.v1.1.order',
+    theme: 'seven.v1.1.theme',
+    scatter: 'seven.v1.1.scatter'
   });
   const STATE_SCHEMA = 1;
   const ORDER_SCHEMA = 1;
@@ -25,7 +26,7 @@
   /*
    * Палитры секторов и фоновые оттенки для четырёх тем.
    * Цвета и символы в концепции пока не закреплены — это художественный
-   * черновик v1.0. Каждая пара main/light проверена на контраст с ink >= 4.5:1.
+   * черновик v1.1. Каждая пара main/light проверена на контраст с ink >= 4.5:1.
    */
   const THEMES = {
     minimal: {
@@ -123,10 +124,34 @@
         gluttony: { main: '#FFB869', light: '#FFC988', ink: '#241735' },
         lust: { main: '#FF9FC3', light: '#FFB8D2', ink: '#241735' }
       }
+    },
+    crimson: {
+      label: 'Багровый постер',
+      ambient: {
+        bgA: '#3b0c10',
+        bgB: '#1c070a',
+        glowA: 'rgba(230, 172, 86, 0.25)',
+        glowB: 'rgba(160, 35, 32, 0.45)',
+        neutralAuraRgb: '213, 158, 86',
+        auraAlpha: 0.46,
+        blendA: 0.11,
+        blendB: 0.12,
+        sinGlowA: 0.24,
+        sinGlowB: 0.16
+      },
+      sins: {
+        pride: { main: '#5E3A8C', light: '#7047A3', ink: '#fff4de' },
+        envy: { main: '#2C5E4B', light: '#39755D', ink: '#fff4de' },
+        wrath: { main: '#9F2D2D', light: '#B93B37', ink: '#fff4de' },
+        sloth: { main: '#3C556B', light: '#4B6A83', ink: '#fff4de' },
+        greed: { main: '#805817', light: '#8D631D', ink: '#fff4de' },
+        gluttony: { main: '#90421C', light: '#A95829', ink: '#fff4de' },
+        lust: { main: '#78274D', light: '#92345F', ink: '#fff4de' }
+      }
     }
   };
 
-  const THEME_ORDER = Object.freeze(['minimal', 'mystic', 'book', 'party']);
+  const THEME_ORDER = Object.freeze(['minimal', 'mystic', 'book', 'party', 'crimson']);
 
   const ICONS = {
     crown: '<path d="M3.6 17.2 2.4 7.1l5.3 4L12 4.3l4.3 6.8 5.3-4-1.2 10.1Z"/><path d="M4.6 20.5h14.8"/><path d="M12 11.7v1.1"/>',
@@ -147,6 +172,7 @@
   const els = {
     ambient: document.getElementById('ambient'),
     ambientLayers: [document.getElementById('ambientA'), document.getElementById('ambientB')],
+    ambientScatter: document.getElementById('ambientScatter'),
     themePicker: document.getElementById('themePicker'),
     themeTrigger: document.getElementById('themeTrigger'),
     themeMenu: document.getElementById('themeMenu'),
@@ -615,6 +641,251 @@
     closeThemeMenu(true);
   }
 
+  /* ---------- Crimson poster: seven independent figure cutouts ---------- */
+
+  const SCATTER_COUNT = 7;
+  const SCATTER_ASPECTS = Object.freeze([
+    258 / 345, 277 / 349, 276 / 348, 262 / 269, 286 / 292, 265 / 324, 273 / 260
+  ]);
+  let scatterSeed = null;
+  let scatterResizeTimer = null;
+
+  function scatterRng(seed) {
+    let value = seed >>> 0;
+    return function () {
+      value = (value + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(value ^ (value >>> 15), value | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function scatterRange(rng, min, max) {
+    return min + rng() * (max - min);
+  }
+
+  function scatterInt(rng, min, max) {
+    return min + Math.floor(rng() * (max - min + 1));
+  }
+
+  function shuffledScatterFigures(rng) {
+    const items = [1, 2, 3, 4, 5, 6, 7];
+    for (let i = items.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = items[i];
+      items[i] = items[j];
+      items[j] = tmp;
+    }
+    return items;
+  }
+
+  function readScatterSeed() {
+    const stored = readJSON('sessionStorage', STORAGE_KEYS.scatter);
+    if (stored && stored.schema === 1 && Number.isFinite(stored.seed)) return stored.seed >>> 0;
+    return null;
+  }
+
+  function ensureScatter(reshuffle) {
+    if (!els.ambientScatter) return;
+    let seed = reshuffle ? null : readScatterSeed();
+    if (seed === null) {
+      seed = Math.floor(randomUnit() * 4294967296) >>> 0;
+      writeJSON('sessionStorage', STORAGE_KEYS.scatter, { schema: 1, seed: seed });
+    }
+    scatterSeed = seed;
+    layoutScatter();
+  }
+
+  function reshuffleScatter() {
+    ensureScatter(true);
+  }
+
+  function scheduleScatterLayout() {
+    if (!els.ambientScatter || scatterSeed === null) return;
+    if (scatterResizeTimer !== null) window.clearTimeout(scatterResizeTimer);
+    scatterResizeTimer = window.setTimeout(function () {
+      scatterResizeTimer = null;
+      layoutScatter();
+    }, 140);
+  }
+
+  function scatterFigureNode(figure, placement, rng) {
+    const img = document.createElement('img');
+    const aspect = SCATTER_ASPECTS[figure - 1];
+    const h = placement.height;
+    const w = h * aspect;
+    img.className = 'ambient__figure ambient__figure--' + placement.depth;
+    img.src = 'assets/bg/crimson/figure-' + figure + '.webp';
+    img.alt = '';
+    img.draggable = false;
+    img.decoding = 'async';
+    img.dataset.figure = String(figure);
+    img.dataset.depth = placement.depth;
+    img.style.setProperty('--fig-x', placement.x.toFixed(1) + 'px');
+    img.style.setProperty('--fig-y', placement.y.toFixed(1) + 'px');
+    img.style.setProperty('--fig-w', w.toFixed(1) + 'px');
+    img.style.setProperty('--fig-h', h.toFixed(1) + 'px');
+    img.style.setProperty('--fig-rot', placement.rotation.toFixed(2) + 'deg');
+    img.style.setProperty('--fig-dx', scatterRange(rng, -8, 8).toFixed(1) + 'px');
+    img.style.setProperty('--fig-dy', scatterRange(rng, -11, 11).toFixed(1) + 'px');
+    img.style.setProperty('--fig-sway', scatterRange(rng, -2.6, 2.6).toFixed(2) + 'deg');
+    const duration = scatterRange(rng, 16, 29);
+    img.style.setProperty('--fig-duration', duration.toFixed(1) + 's');
+    img.style.setProperty('--fig-delay', (-scatterRange(rng, 0, duration)).toFixed(1) + 's');
+    img.style.setProperty('--fig-opacity', scatterRange(rng, placement.depth === 'far' ? 0.3 : 0.76, placement.depth === 'far' ? 0.46 : 0.9).toFixed(2));
+    return img;
+  }
+
+  function layoutScatter() {
+    const scatter = els.ambientScatter;
+    if (!scatter || scatterSeed === null) return;
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    if (W < 100 || H < 100) return;
+
+    const wheel = els.wheelBox.getBoundingClientRect();
+    const brandRect = document.querySelector('.brand').getBoundingClientRect();
+    const newGameRect = els.newGameBtn.getBoundingClientRect();
+    const spinRect = els.spinBtn.getBoundingClientRect();
+    const metaEl = document.querySelector('.meta-group');
+    const metaRect = metaEl ? metaEl.getBoundingClientRect() : null;
+    const rng = scatterRng((scatterSeed ^ Math.imul(W, 73856093) ^ Math.imul(H, 19349663)) >>> 0);
+    const edge = Math.max(10, Math.min(26, W * 0.018));
+    const headerBottom = Math.max(brandRect.bottom, newGameRect.bottom);
+    const topBandTop = headerBottom + 16;
+    const topBandBottom = wheel.top - 8;
+    const bottomBandTop = spinRect.bottom + 8;
+    const bottomBandBottom = Math.min(H - edge, metaRect ? metaRect.top - 18 : H - edge);
+    const topBand = topBandBottom - topBandTop;
+    const bottomBand = bottomBandBottom - bottomBandTop;
+    const sideSpace = Math.min(wheel.left, W - wheel.right) - edge;
+    const sideTop = headerBottom + 24;
+    const sideBottom = Math.min(spinRect.top - 24, H - edge);
+    const sideUsable = sideBottom - sideTop;
+    const sideMode = sideSpace >= 125 && sideUsable >= 185 && wheel.width < W * 0.78;
+
+    let count;
+    if (sideMode) {
+      count = W >= 1200 ? scatterInt(rng, 4, 6) : scatterInt(rng, 3, 4);
+    } else {
+      count = scatterInt(rng, 2, 3);
+    }
+    count = Math.max(1, Math.min(count, SCATTER_COUNT));
+    const figures = shuffledScatterFigures(rng).slice(0, count);
+    const placements = [];
+    let cursor = 0;
+
+    function place(figure, x, y, height, depth) {
+      if (height < 46) return false;
+      const aspect = SCATTER_ASPECTS[figure - 1];
+      const width = height * aspect;
+      if (x + width < 6 || x > W - 6 || y + height < 6 || y > H - 6) return false;
+      const rotation = scatterRange(rng, depth === 'far' ? -11 : -7.5, depth === 'far' ? 11 : 7.5);
+      placements.push({ figure: figure, x: x, y: y, height: height, depth: depth, rotation: rotation });
+      return true;
+    }
+
+    if (sideMode) {
+      let leftCount = Math.floor(count / 2);
+      let rightCount = count - leftCount;
+      if (rng() < 0.5) {
+        const tmp = leftCount;
+        leftCount = rightCount;
+        rightCount = tmp;
+      }
+      const sides = [{ name: 'left', count: leftCount }, { name: 'right', count: rightCount }];
+      sides.forEach(function (side) {
+        if (side.count <= 0) return;
+        const slotHeight = sideUsable / side.count;
+        for (let i = 0; i < side.count; i += 1) {
+          if (cursor >= figures.length) return;
+          const figure = figures[cursor];
+          cursor += 1;
+          const aspect = SCATTER_ASPECTS[figure - 1];
+          const slotCap = Math.min(360, slotHeight * 0.96);
+          let height = scatterRange(rng, Math.max(62, slotHeight * 0.66), slotCap);
+          height = Math.min(height, Math.max(76, sideSpace * 1.12 / aspect));
+          if (height < 62) continue;
+          const width = height * aspect;
+          let xMin;
+          let xMax;
+          if (side.name === 'left') {
+            xMin = Math.max(-width * 0.12, edge - width * 0.09);
+            xMax = wheel.left - width * 0.84;
+          } else {
+            xMin = wheel.right - width * 0.16;
+            xMax = W - edge - width * 0.92;
+          }
+          if (xMax < xMin) xMax = xMin;
+          const x = scatterRange(rng, xMin, xMax);
+          const slotTop = sideTop + slotHeight * i;
+          const y = slotTop + Math.max(0, slotHeight - height) * scatterRange(rng, 0.2, 0.8);
+          const depth = rng() < 0.36 ? 'far' : 'near';
+          place(figure, x, y, height, depth);
+        }
+      });
+    } else {
+      const topOk = topBand >= 40;
+      const bottomOk = bottomBand >= 40;
+      let topCount = 0;
+      let bottomCount = 0;
+      if (topOk && bottomOk) {
+        topCount = Math.ceil(count / 2);
+        bottomCount = count - topCount;
+      } else if (topOk) {
+        topCount = count;
+      } else if (bottomOk) {
+        bottomCount = count;
+      }
+      const bands = [
+        { top: topBandTop, bottom: topBandBottom, count: topCount, anchor: 'top' },
+        { top: bottomBandTop, bottom: bottomBandBottom, count: bottomCount, anchor: 'bottom' }
+      ];
+      bands.forEach(function (band) {
+        if (band.count <= 0 || band.bottom - band.top < 40) return;
+        const bh = band.bottom - band.top;
+        for (let i = 0; i < band.count; i += 1) {
+          if (cursor >= figures.length) return;
+          const figure = figures[cursor];
+          cursor += 1;
+          const aspect = SCATTER_ASPECTS[figure - 1];
+          const hHigh = Math.min(Math.max(bh * 1.15, 82), W < 600 ? 150 : 190);
+          const hLow = Math.max(54, Math.min(hHigh, bh * 0.68));
+          const height = scatterRange(rng, hLow, Math.max(hLow, hHigh));
+          const width = height * aspect;
+          const lane = (W - edge * 2) / band.count;
+          const laneStart = edge + lane * i;
+          const laneEnd = Math.min(W - edge, laneStart + lane);
+          const x = scatterRange(rng, laneStart, Math.max(laneStart, laneEnd - width));
+          const freeY = Math.max(0, bh - height);
+          const y = band.anchor === 'top'
+            ? band.top + scatterRange(rng, 0, freeY)
+            : band.bottom - height - scatterRange(rng, 0, freeY);
+          const depth = rng() < 0.32 ? 'far' : 'near';
+          place(figure, x, y, height, depth);
+        }
+      });
+    }
+
+    if (placements.length >= 3) {
+      const firstFar = placements.findIndex(function (p) { return p.depth === 'far'; });
+      const farIndex = firstFar === -1 ? 0 : firstFar;
+      placements.forEach(function (p, index) { p.depth = index === farIndex ? 'far' : 'near'; });
+    }
+    if (placements.length > 0 && !placements.some(function (p) { return p.depth === 'near'; })) {
+      placements[placements.length - 1].depth = 'near';
+    }
+
+    scatter.textContent = '';
+    // Placement order is back-to-front: distant figures first, closest last.
+    placements.slice().sort(function (a, b) { return (a.depth === 'far' ? 0 : 1) - (b.depth === 'far' ? 0 : 1); })
+      .forEach(function (placement) {
+        scatter.appendChild(scatterFigureNode(placement.figure, placement, rng));
+      });
+    scatter.dataset.seed = String(scatterSeed);
+    scatter.dataset.layout = W + 'x' + H + '/' + placements.length;
+  }
+
   /* ---------- UI state ---------- */
 
   function syncControls() {
@@ -830,6 +1101,7 @@
     saveState();
     buildWheel();
     renderSettled({ ambientImmediate: false });
+    reshuffleScatter();
     showToast('Новая игра начата: сектора перемешаны заново.', 'info', 3200);
   }
 
@@ -890,7 +1162,10 @@
       });
     }
 
-    window.addEventListener('resize', fitHubWord);
+    window.addEventListener('resize', function () {
+      fitHubWord();
+      scheduleScatterLayout();
+    });
 
     if (mediaReducedMotion) {
       const onMediaChange = function () { applyReducedMotion(); };
@@ -938,6 +1213,7 @@
     applyRotation(wheelAngle);
     renderSettled({ ambientImmediate: true });
     bindEvents();
+    ensureScatter(false);
 
     if (bootSettings.warnings.length > 0) {
       console.warn('Настройки:', bootSettings.warnings);
@@ -947,7 +1223,7 @@
       showToast('Настройки: ' + bootSettings.warnings[0] + extra, 'warning', 6000);
     }
 
-    console.info('Seven v1.0 · движок и интерфейс готовы.');
+    console.info('Seven v1.1 · движок и интерфейс готовы.');
   }
 
   init();

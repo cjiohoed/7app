@@ -1,5 +1,5 @@
-/* =========================================================
-   Seven v1.0 — стили колеса грехов
+﻿/* =========================================================
+   Seven v1.1 — стили колеса грехов
    ========================================================= */
 
 :root {
@@ -258,6 +258,64 @@ html[data-theme="party"] {
   --ambient-texture-opacity: 0.9;
 }
 
+html[data-theme="crimson"] {
+  color-scheme: dark;
+  --bg-fallback: #2a0a0e;
+  --ink: #f8e8c8;
+  --ink-soft: #d4b694;
+  --ink-faint: #b59775;
+  --line: rgba(248, 232, 200, 0.19);
+  --line-strong: rgba(248, 232, 200, 0.38);
+  --panel: rgba(28, 8, 12, 0.62);
+  --panel-strong: rgba(28, 8, 12, 0.86);
+  --focus: #ffd582;
+  --selection-bg: #f1c66f;
+  --selection-ink: #2a100c;
+  --accent: #e6b55f;
+
+  --rim: #d9ae65;
+  --rim-dot: #3a1014;
+  --wheel-bed: #2b1117;
+  --track: rgba(229, 183, 107, 0.32);
+
+  --hub-bg: #1f0c11;
+  --hub-ink: #f8e8c8;
+  --hub-muted: #c6a276;
+  --hub-border: rgba(230, 183, 108, 0.32);
+
+  --pointer-fill: #e1b15f;
+  --pointer-dot: #2b1014;
+  --pointer-shadow: rgba(0, 0, 0, 0.55);
+
+  --winner-stroke: #ffe4a3;
+  --winner-fill: rgba(255, 224, 150, 0.08);
+  --winner-glow: rgba(255, 178, 85, 0.8);
+
+  --button-bg: #1c0b0f;
+  --button-ink: #f9e5bf;
+  --button-bg-hover: #35171c;
+  --button-disabled-bg: #604238;
+  --button-disabled-ink: #e8d0ab;
+  --ghost-bg: rgba(26, 8, 11, 0.64);
+  --ghost-bg-hover: rgba(48, 18, 22, 0.82);
+  --ghost-border: rgba(238, 202, 143, 0.36);
+
+  --shadow: rgba(0, 0, 0, 0.42);
+  --wheel-shadow: rgba(0, 0, 0, 0.48);
+
+  --font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  --font-label: var(--font-body);
+  --headline-weight: 700;
+  --label-weight: 700;
+  --label-spacing: 0.018em;
+  --btn-radius: 16px;
+  --chip-radius: 11px;
+  --dialog-radius: 16px;
+  --seal-radius: 12px;
+  --ambient-texture-opacity: 1;
+}
+
 /* ---------- Reset and shared elements ---------- */
 
 *,
@@ -345,6 +403,60 @@ a {
   opacity: 1;
 }
 
+/* Seven independent cutout figures drift behind the wheel. */
+.ambient__scatter {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.95s ease;
+}
+
+html[data-theme="crimson"] .ambient__scatter {
+  opacity: 1;
+}
+
+.ambient__figure {
+  position: absolute;
+  left: var(--fig-x);
+  top: var(--fig-y);
+  display: block;
+  width: var(--fig-w);
+  height: var(--fig-h);
+  max-width: none;
+  opacity: var(--fig-opacity, 0.85);
+  pointer-events: none;
+  user-select: none;
+  transform-origin: 50% 60%;
+  transform: rotate(var(--fig-rot, 0deg)) translate3d(0, 0, 0);
+  animation: ambient-figure-drift var(--fig-duration, 22s) ease-in-out var(--fig-delay, 0s) infinite alternate;
+  will-change: transform;
+}
+
+.ambient__figure--far {
+  z-index: 0;
+  filter: blur(1.15px) brightness(0.68) saturate(0.9);
+}
+
+.ambient__figure--near {
+  z-index: 1;
+  filter: brightness(0.86) saturate(0.98) drop-shadow(0 12px 22px rgba(0, 0, 0, 0.38));
+}
+
+@keyframes ambient-figure-drift {
+  from {
+    transform: translate3d(0, 0, 0) rotate(var(--fig-rot, 0deg));
+  }
+  to {
+    transform: translate3d(var(--fig-dx, 0px), var(--fig-dy, 0px), 0) rotate(calc(var(--fig-rot, 0deg) + var(--fig-sway, 0deg)));
+  }
+}
+
+html[data-reduced-motion="true"] .ambient__figure {
+  animation: none !important;
+}
+
 .ambient__texture {
   position: absolute;
   inset: 0;
@@ -410,6 +522,14 @@ html[data-theme="party"] .ambient__texture {
     radial-gradient(circle at 70% 43%, rgba(132, 112, 255, 0.3) 0 6px, transparent 7px);
   background-repeat: no-repeat;
   opacity: 0.85;
+}
+
+html[data-theme="crimson"] .ambient__texture {
+  background:
+    radial-gradient(ellipse at 50% 46%, rgba(17, 4, 7, 0) 28%, rgba(17, 4, 7, 0.42) 100%),
+    radial-gradient(ellipse at 50% 46%, rgba(var(--aura-rgb), 0.18) 0%, rgba(var(--aura-rgb), 0) 58%);
+  background-repeat: no-repeat;
+  opacity: 1;
 }
 
 /* ---------- Page shell ---------- */
@@ -641,6 +761,10 @@ html[data-theme="party"] .ambient__texture {
 
 .theme-option[data-theme-id="party"] .theme-option__swatch {
   background: linear-gradient(135deg, #ffd35c 0 48%, #ff9fc3 48% 100%);
+}
+
+.theme-option[data-theme-id="crimson"] .theme-option__swatch {
+  background: linear-gradient(135deg, #8c1c1a 0 48%, #e1b15f 48% 100%);
 }
 
 .theme-option__label {
